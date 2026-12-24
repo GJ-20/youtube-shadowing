@@ -132,13 +132,17 @@ textarea.field{height:120px;resize:vertical}
 <div class="wrap"><h1>영어 쉐도잉</h1><p>유튜브 영상의 원본 소리로 듣고 따라 말해요.</p></div></header>
 <div id="warn" role="status" hidden><div class="wrap" id="warnT"></div></div>
 <div class="wrap">
+<section class="sec" id="addS"><h2>유튜브 영상으로 연습하기</h2><p>영어 자막이 있는 영상이면 모두 돼요. 주소를 넣고 열린 유튜브 화면에서 북마크를 한 번 누르면, 문장과 구간으로 나뉘어 여기로 돌아와요.</p>
+<input class="field" id="addU" type="url" inputmode="url" aria-label="유튜브 주소" placeholder="유튜브 주소"><button class="btn" id="addGo" style="margin-top:10px">유튜브에서 열기</button><p id="addM" role="status" style="margin-top:10px"></p>
+<details class="part" id="setup"><summary>처음 한 번만: 북마크 만들기</summary><p>컴퓨터 Chrome에서 북마크바를 켜고(Mac은 ⌘+Shift+B, Windows는 Ctrl+Shift+B) 아래 버튼을 북마크바로 끌어다 놓으세요.</p><p style="margin:14px 0"><a class="btn" id="grab" href="#" style="display:inline-block;text-decoration:none;cursor:grab">쉐도잉으로 보내기</a></p><p class="fine">이 북마크는 누를 때만, 보고 있는 유튜브 영상의 주소와 제목, 스크립트를 읽어 이 페이지로 넘겨요. 내용은 이 브라우저에만 저장돼요.</p></details>
+<div id="ownL"></div>
+<details class="part"><summary>휴대폰이거나 북마크가 안 될 때: 직접 붙여 넣기</summary><p>유튜브의 "스크립트 표시"에 나온 글을 시각까지 함께 복사해 넣으세요. 직접 쓴 글은 주소 없이 넣으면 돼요.</p>
+<input class="field" id="oU" type="url" inputmode="url" aria-label="유튜브 주소" placeholder="유튜브 주소 (없으면 비워 두기)"><input class="field" id="oT" maxlength="60" aria-label="제목" placeholder="제목"><textarea class="field" id="oX" aria-label="영어 글" placeholder="영어 글"></textarea><p id="oM" role="status"></p><button class="btn" id="oGo" style="margin-top:10px">추가하기</button></details></section>
 <div id="today"><div><p class="fine" id="tdK"></p><h2 id="tdT"></h2></div><button class="btn" id="tdGo">연습 시작</button><div id="week"></div></div>
 <section class="sec" id="weakS" hidden><h2>다시 말해 볼 구절</h2><p>70점을 넘기면 목록에서 빠져요.</p><div id="weakL"></div></section>
 <section class="sec" id="sndS" hidden><h2>내 발음 기록</h2><p>발음·억양·속도 체크에서 정확하게 들린 비율이에요.</p><div id="sndL"></div><div id="sndX"></div></section>
 <section class="sec" id="recS"><h2>먼저 하기 좋은 구간</h2><div id="recL"></div></section>
 <section class="sec" id="partS"><h2>영상 구간</h2><div id="partL"></div></section>
-<section class="sec"><h2>다른 영상이나 내 글 추가</h2><p>유튜브 주소와 "스크립트 표시"의 자막을 시각까지 함께 붙여 넣으세요. 직접 쓴 글은 주소 없이 넣으면 돼요.</p><div id="ownL"></div>
-<input class="field" id="oU" type="url" inputmode="url" aria-label="유튜브 주소" placeholder="유튜브 주소 (없으면 비워 두기)"><input class="field" id="oT" maxlength="60" aria-label="제목" placeholder="제목"><textarea class="field" id="oX" maxlength="20000" aria-label="영어 글" placeholder="영어 글"></textarea><p id="oM" role="status"></p><button class="btn" id="oGo" style="margin-top:10px">추가하기</button></section>
 <section class="sec" style="padding-bottom:50px"><h2>점수를 볼 때 알아 둘 점</h2><p class="fine">단어 확인 점수는 음성 인식이 알아들은 단어의 비율이고, 인식기가 잘못 듣는 일도 있어요. 사람 이름과 작품 이름은 자주 잘못 들려서 채점하지 않아요.</p><p class="fine" style="margin-top:8px">발음·억양·속도 체크는 한국어 화자가 자주 바꾸는 소리, 2~3음절 단어의 강세, 끝 억양과 높낮이 폭을 봐요. 모든 소리를 보는 것은 아니고, 맞게 말해도 틀렸다고 하거나 틀린 소리를 놓칠 수 있어요. 한국어 화자의 녹음으로 정확도를 시험하지는 못했어요. 배우의 억양과 직접 비교하는 것이 아니라 영어 문장의 흔한 억양과 비교해요. 녹음은 이 기기 안에서만 분석하고 저장하지 않아요.</p><p class="fine" style="margin-top:8px">속도는 내 녹음의 음절 수를 말한 시간으로 나눠, 같은 구간에서 원본이 말한 평균 속도와 비교해요. 원본 속도는 자막 시각으로 어림한 값이에요. 영상이 없는 글은 영어 인터뷰의 평균 속도(Tauroza &amp; Allison, 1990)와 비교해요. 원본의 75~130%면 알맞다고 봐요.</p><p class="fine" style="margin-top:8px"> 들려주는 소리는 유튜브 영상의 원본이에요. 자막 시각이 초 단위라 구절의 시작과 끝이 조금 어긋날 수 있어요. 문장은 유튜브 자동 생성 자막을 옮긴 것이라 틀린 단어가 있을 수 있어요.</p></section>
 </div>
 </main>
@@ -154,6 +158,7 @@ textarea.field{height:120px;resize:vertical}
 
 <script>const VIDEO = '', LINES = [], CLIPS = [];</script>
 <script src="yt.js"></script>
+<script src="grab.js"></script>
 <script src="lib.js"></script>
 <script src="pron.js"></script>
 <script src="pitch.js"></script>

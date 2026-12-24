@@ -4,7 +4,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, fn) => { const b = el('button', cls, text); b.onclick = fn; return b; };
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const dayKey = d => new Date(d).toLocaleDateString('en-CA');
 const PC = matchMedia('(hover:hover) and (pointer:fine)').matches;
 const PASS = 70;
@@ -39,7 +39,7 @@ async function play(lines, at) { // 'ok' 끝까지 재생, 'cut' 다른 동작�
   hush(); const me = ++playId, live = () => me === playId;
   if (YTP && P?.c.v) {
     if (lines[0].a == null) lines = [P.ch[P.i]]; const r = await YTP.play(P.c.v, lines.map(span), set.rate, i => live() && at?.(i)); if (!live()) return 'cut';
-    P.sound = { tap: '영상이 저절로 시작되지 않았어요. 위 영상에서 재생을 한 번 누른 뒤 다시 눌러 주세요. 광고가 나오면 끝난 뒤에 눌러 주세요.', block: '이 영상은 다른 사이트에서 재생할 수 없게 막혀 있거나 삭제됐어요.', net: '유튜브 플레이어를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.' }[r]; return r === 'ok' || r === 'cut' ? r : 'fail';
+    P.sound = { tap: '영상이 저절로 시작되지 않았어요. 위 영상에서 재생을 한 번 누른 뒤 다시 눌러 주세요. 광고가 나오면 끝난 뒤에 눌러 주세요.', block: '이 영상은 유튜브 밖에서 재생할 수 없게 막혀 있어요. 오른쪽 위 원본 영상을 눌러 들은 뒤, 여기서 따라 말하기와 체크는 그대로 할 수 있어요.', net: '유튜브 플레이어를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.' }[r]; return r === 'ok' || r === 'cut' ? r : 'fail';
   }
   if (tts) {
     onLine = i => live() && at?.(i);
@@ -144,21 +144,28 @@ function drawHome() {
     d.open = openParts.has(n); d.ontoggle = () => { openParts[d.open ? 'add' : 'delete'](n); }; d.append(s, ...C.map(c => row(c))); return d;
   }));
   $('ownL').replaceChildren(...own.map(o => {
-    const d = el('div'), C = ownClips().filter(c => c.id.startsWith(o.id + '-')); let sure = false;
+    const C = ownClips().filter(c => c.id.startsWith(o.id + '-')); let sure = false;
+    if (o.v && C.length > 1) { // 영상은 접었다 펴는 목록으로, 구간은 첫 문장으로 보여 줍니다
+      const d = el('details', 'part'), s = el('summary', '', o.title), del = btn('link', '이 영상 삭제', () => { if (!sure) { sure = true; del.textContent = '정말 삭제'; return; } own = own.filter(y => y.id !== o.id); if (YTP) keep(); if (db && loaded) listOf('scripts').doc(o.id).delete().catch(() => warn('글을 삭제하지 못했어요.')); drawHome(); });
+      s.append(el('small', '', `${C.length}개 구간 중 ${C.filter(c => prog[c.id]?.n).length}개 연습`)); d.open = openParts.has(o.id); d.ontoggle = () => { openParts[d.open ? 'add' : 'delete'](o.id); };
+      const a = el('div', 'acts'); if (YTP) { const cp = btn('link', 'Claude 대화용으로 자막 복사', async () => { try { await navigator.clipboard.writeText(`https://youtu.be/${o.v}\n` + C.flatMap(c => c.lines).map(l => mmss(Math.floor(l.t)) + ' ' + l.x).join('\n')); cp.textContent = '복사했어요. 쉐도잉 앱의 영어 글 칸에 붙여 넣으세요.'; } catch { cp.textContent = '복사하지 못했어요. 다시 눌러 주세요.'; } }); a.append(cp); } a.append(del);
+      d.append(s, ...C.map(c => { const r = row(c), b = r.querySelector('b'); b.textContent = c.lines[0].x.slice(0, 70); b.lang = 'en'; return r; }), a); return d;
+    }
+    const d = el('div');
     C.forEach((c, i) => { const w = el('div', 'own'); w.append(row(c, o.v ? undefined : `글 ${i + 1}`)); if (!i) { const x = btn('link', '삭제', () => { if (!sure) { sure = true; x.textContent = '정말 삭제'; return; } own = own.filter(y => y.id !== o.id); if (YTP) keep(); if (db && loaded) listOf('scripts').doc(o.id).delete().catch(() => warn('글을 삭제하지 못했어요.')); drawHome(); }); w.append(x); } d.append(w); }); return d;
   }));
 }
-function addVideo(title, v, L) { // 시각이 있는 자막: 30초 안팎 구간으로
+function addVideo(title, v, L, id) { // 시각이 있는 자막: 30초 안팎 구간으로
   const G = []; let g = []; for (const l of L) { if (g.length && l.t - g[0].t >= 28) { G.push(g); g = []; } g.push(l); } if (g.length) G.push(g);
-  const o = { id: 'u' + Date.now(), title: title || '유튜브 영상', at: Date.now(), v, end: L.end, clips: G.map(g => g.map(x => x.x).join('\n')), tm: G.map(g => g.map(x => x.t)) }; own = [o, ...own]; put('scripts', o.id, o); return o;
+  const o = { id: id || 'u' + Date.now(), title: title || '유튜브 영상', at: Date.now(), v, end: L.end, clips: G.map(g => g.map(x => x.x).join('\n')), tm: G.map(g => g.map(x => x.t)) }; own = [o, ...own]; put('scripts', o.id, o); return o;
 }
 function addScript(title, text) {
   const C = LIB.split(text); if (!C.length) return null;
   const o = { id: 'u' + Date.now(), title: title || '내 글', at: Date.now(), clips: C.map(c => c.join('\n')) }; own = [o, ...own]; put('scripts', o.id, o); return o;
 }
-$('oU').value = ls.get('oU') || ''; $('oT').value = ls.get('oT') || ''; $('oX').value = ls.get('oX') || '';
+$('oX').maxLength = 400000; $('oU').value = ls.get('oU') || ''; $('oT').value = ls.get('oT') || ''; $('oX').value = ls.get('oX') || '';
 for (const k of ['oU', 'oT', 'oX']) $(k).oninput = () => ls.set(k, $(k).value);
-$('oGo').onclick = () => { const u = $('oU').value.trim(), v = LIB.video(u), L = v && LIB.timed($('oX').value); if (u && !v) { $('oM').textContent = '유튜브 주소를 확인해 주세요.'; return; }
+$('oGo').onclick = () => { const first = $('oX').value.trim().match(/^(https?:\/\/\S+)\n([\s\S]*)$/); if (first && LIB.video(first[1]) && !$('oU').value.trim()) { $('oU').value = first[1]; $('oX').value = first[2]; } const u = $('oU').value.trim(), v = LIB.video(u), L = v && LIB.timed($('oX').value); if (u && !v) { $('oM').textContent = '유튜브 주소를 확인해 주세요.'; return; }
   if (v && !L) { $('oM').textContent = '영상 소리에 맞추려면 시각이 있는 자막이 필요해요. 유튜브의 "스크립트 표시"에 나온 글을 시각까지 함께 복사해 넣어 주세요.'; return; }
   const o = v ? addVideo($('oT').value.trim(), v, L) : addScript($('oT').value.trim(), $('oX').value); if (!o) { $('oM').textContent = '영어 문장을 넣어 주세요.'; return; } $('oT').value = $('oX').value = $('oU').value = ''; ls.set('oU', ''); ls.set('oT', ''); ls.set('oX', ''); $('oM').textContent = `${o.clips.length}개 구간으로 추가했어요.` + (db || YTP ? '' : ' 이 화면에서는 저장되지 않아 창을 닫으면 사라져요.'); drawHome(); };
 
@@ -171,14 +178,21 @@ function open(id, step = 0, at) {
   if (YTP) { $('yt-box').hidden = !c.v; if (c.v) YTP.load(c.v).catch(() => {}); }
   $('home').hidden = true; $('prac').hidden = false; go(step);
 }
+const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0))));
 function handoff(c) { // 구간의 글은 주소의 # 뒤에만 실어, 그 웹페이지의 서버로 보내지 않습니다
   const o = { v: c.v, id: c.id, title: c.title, ex: c.ex, end: c.end, L: c.lines.map((l, i) => [l.t, l.w, l.x, ko[c.id]?.ko?.[i] || '']) };
   return SITE + '#d=' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+function takeVideo(o) { // 북마크가 넘긴 유튜브 스크립트 {v, title, x}. 같은 영상은 기록을 남긴 채 글만 바꿉니다
+  const L = /^[\w-]{11}$/.test(o?.v) && LIB.timed(str(o.x)); if (!L) return '스크립트를 읽지 못했어요. 유튜브에서 다시 보내 주세요.';
+  const all = str(o.x).replace(/[\d:\s]/g, ''); if ((all.match(/[a-z]/gi) || []).length < all.length * .6) return '이 스크립트는 영어가 아니에요. 영어 자막이 있는 영상을 골라 주세요. 유튜브 스크립트 창에서 언어를 고를 수 있으면 영어로 바꾼 뒤 다시 보내 주세요.';
+  const id = 'v' + o.v; own = own.filter(x => x.id !== id); for (const k in ko) if (k.startsWith(id + '-')) delete ko[k]; const n = addVideo(str(o.title).slice(0, 80), o.v, L, id); openParts.add(id); return `"${n.title}"을 ${n.clips.length}개 구간으로 나눴어요. 아래에서 구간을 고르세요.`;
+}
 function receive() {
+  const y = location.hash.match(/^#y=([\w-]+)$/); if (y) { history.replaceState(null, '', location.pathname); let t; try { t = takeVideo(unpack(y[1])); } catch { t = '스크립트를 읽지 못했어요. 유튜브에서 다시 보내 주세요.'; } if (P) $('back').click(); else drawHome(); ls.set('sent', '1'); setUp(); $('addM').textContent = t; $('addS').scrollIntoView(); return; }
   const m = location.hash.match(/^#d=([\w-]+)$/); if (!m) return; history.replaceState(null, '', location.pathname);
   try {
-    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0)))); if (!/^[\w-]{11}$/.test(o.v) || !Array.isArray(o.L) || !o.L.length) return;
+    const o = unpack(m[1]); if (!/^[\w-]{11}$/.test(o.v) || !Array.isArray(o.L) || !o.L.length) return;
     const id = 'y' + str(o.id).replace(/[^\w-]/g, '').slice(0, 40), L = o.L.filter(x => isFinite(x?.[0]) && x[2]).map(x => [+x[0], x[1] === 'H' ? 'H' : x[1] === '?' ? '?' : 'S', str(x[2]).replace(/\n/g, ' '), str(x[3])]);
     own = [{ id, title: str(o.title).slice(0, 80), at: Date.now(), v: o.v, end: +o.end || L.at(-1)[0] + 6, ex: arr(o.ex).map(x => [str(x?.[0]), str(x?.[1])]), who: L.map(x => x[1]), clips: [L.map(x => x[2]).join('\n')], tm: [L.map(x => x[0])] }, ...own.filter(x => x.id !== id)];
     if (L.some(x => x[3])) ko[id + '-0'] = { id: id + '-0', ko: L.map(x => x[3]), ex: [] }; keep(); return id + '-0';
@@ -499,7 +513,14 @@ document.addEventListener('click', e => { if (e.detail > 0 && P) e.target.closes
 for (const type of ['keydown', 'keyup']) document.addEventListener(type, e => { const a = document.activeElement; if (e.code !== 'Space' || !P || e.ctrlKey || e.metaKey || e.altKey || (a && a !== $('mic') && /^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(a.tagName))) return; e.preventDefault(); if (type === 'keydown' && !e.repeat && !$('mic').disabled) $('mic').click(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && P && ['play', 'sim'].includes(P.phase) && P.step !== 3) { quiet(); P.phase = 'idle'; go(P.step); } });
 if (YTP) { try { const o = JSON.parse(ls.get('state') || '{}'); prog = o.prog || {}; days = o.days || {}; snd = o.snd || {}; own = o.own || []; ko = o.ko || {}; } catch {} $('steps').lastElementChild.hidden = true; }
-const sent = YTP && receive(); drawHome(); if (sent) open(sent); if (YTP) addEventListener('hashchange', () => { const id = receive(); if (id) { if (P) $('back').click(); open(id); } });
+function setUp() { // 웹페이지에만 있는 유튜브 영상 추가 칸
+  if (!YTP) return; const b = $('grab'); b.href = 'javascript:' + encodeURIComponent(`(${grab})(${JSON.stringify(location.origin + location.pathname)})`); b.onclick = e => { e.preventDefault(); $('addM').textContent = '누르지 말고 북마크바로 끌어다 놓으세요. 그다음 유튜브 영상 화면에서 눌러요.'; }; $('setup').open = !ls.get('sent');
+  $('addGo').onclick = () => { const v = LIB.video($('addU').value.trim()), o = own.find(x => x.v === v); if (!v) { $('addM').textContent = '유튜브 주소를 확인해 주세요.'; return; }
+    if (o) { openParts.add(o.id); drawHome(); $('addM').textContent = '이미 추가한 영상이에요. 아래에서 구간을 고르세요.'; $('addU').value = ''; return; }
+    window.open('https://www.youtube.com/watch?v=' + v, '_blank', 'noopener'); $('addM').textContent = '새로 열린 유튜브 화면에서 북마크바의 "쉐도잉으로 보내기"를 누르세요.'; $('addU').value = ''; };
+  $('addU').onkeydown = e => { if (e.key === 'Enter') $('addGo').click(); };
+}
+setUp(); const sent = YTP && receive(); drawHome(); if (sent) open(sent); if (YTP) addEventListener('hashchange', () => { const id = receive(); if (id) { if (P) $('back').click(); open(id); } });
 try { const r = JSON.parse(ls.get('resume') || 'null'); ls.set('resume', ''); if (r && Date.now() - r.at < 120000 && find(r.id)) { open(r.id, r.step, r.step === 1 ? r.t : undefined); msg('페이지가 다시 열렸어요. 버튼을 한 번 더 누르면 시작해요.'); } } catch {}
 
 const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
