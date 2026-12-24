@@ -43,10 +43,13 @@ const CHECK = (() => {
       const a = r.b - .05, z = r.e + .1; o.curve = { a, z, cut: S.tail[0].t, pts: tr.pts.filter(p => p.t >= a && p.t <= z), words: r.filter(x => x.b != null).map(x => ({ w: x.raw, t: (x.b + x.e) / 2 })) };
     }
     const seq = r.filter(x => x.b != null); o.gaps = seq.slice(1).map((x, k) => ({ d: x.b - seq[k].e, a: seq[k].raw, b: x.raw })).filter(g => g.d >= .35);
+    if (miss.length <= known.length / 4 && r.e > r.b) { const c = LIB.count(text), d = r.e - r.b, rest = o.gaps.reduce((n, g) => n + g.d, 0); o.pace = { r: c.s / d, talk: c.s / (d - rest), wpm: Math.round(c.w / d * 60), rest: +rest.toFixed(1), few: c.s < 6 }; }
     const R = r.every(x => x.ph) ? PROSODY.rhythm(r.map(x => ({ w: x.w, raw: x.raw, d: x.e - x.b, n: PROSODY.vowels(x.ph) }))) : null;
     if (R) o.rhythm = { p: Math.round(R.ratio * 100), slow: R.ratio > .9, long: [...new Set(R.long)] };
     return o;
   }
-  return { load, analyze, expect, GROUP, get ready() { return !!judge; } };
+  // 내 속도 ÷ 기준 속도. 자막 시각으로 어림한 값이라 폭을 넓게 둡니다
+  const speed = (p, aim) => { const k = p.r / aim.r, t = p.talk / aim.r; return { k, v: k < .75 ? 'slow' : k > 1.3 ? 'fast' : 'ok', rest: k < .75 && t >= .75 }; };
+  return { load, analyze, speed, expect, GROUP, get ready() { return !!judge; } };
 })();
 if (typeof module !== 'undefined') module.exports = CHECK;

@@ -13,10 +13,10 @@ const VOICE = { S: 'buttery', H: 'rounded', '?': 'rounded' };
 
 let sample = null, tts = null, db = null, uid = null;
 let prog = {}, days = {}, ko = {}, own = [], snd = {};
-let mode = ls.get('mode') === 'pron' ? 'pron' : 'word'; // 따라 하기에서 빨간 버튼이 하는 일
 const YTP = window.YTP || null; // 유튜브 플레이어가 있는 웹페이지에서만
 const SITE = window.SHADOW_SITE || ''; // 그 웹페이지의 주소. Claude 안의 앱은 여기로 구간을 넘깁니다
 const CAN_REC = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+let mode = ls.get('mode') || (CAN_REC ? 'pron' : 'word'); // 따라 하기에서 빨간 버튼이 하는 일
 const set = { rate: +ls.get('rate') || (window.YTP ? 1 : .9), solo: ls.get('solo') === '1', raw: ls.get('raw') === '1' };
 
 /* ---------- 구간 ---------- */
@@ -243,7 +243,7 @@ function sayView() {
   const f = el('div'); f.id = 'film'; const s = $('scene').cloneNode(true); s.removeAttribute('id'); s.setAttribute('viewBox', '330 60 640 320');
   const cap = el('div', 'cap'), who = el('p'), t = el('p'); who.id = 'who'; t.id = 'cap'; t.lang = 'en'; cap.append(who, t); f.append(s, cap);
   const d = el('div'); d.id = 'dots'; const r = el('div'); r.id = 'res'; const m = el('div', 'seg'); m.id = 'mode'; m.setAttribute('role', 'group'); m.setAttribute('aria-label', '확인할 것');
-  for (const [k, t] of [['word', '단어 확인'], ['pron', '발음·억양 체크']]) { const b = btn('', t, () => setMode(k)); b.dataset.k = k; m.append(b); }
+  for (const [k, t] of [['word', '단어 확인'], ['pron', '발음·억양·속도']]) { const b = btn('', t, () => setMode(k)); b.dataset.k = k; m.append(b); }
   $('view').replaceChildren(m, f, d, r); drawChunk();
 }
 function nudge() { // 원본 소리와 구절이 어긋날 때 시작과 끝을 0.4초씩
@@ -264,7 +264,7 @@ function drawRes() {
   R.append(el('strong', '', r.score + '점'), el('p', '', r.score === 100 ? '모든 단어가 들렸어요.' : `${r.need}단어 중 ${r.ok}단어가 들렸어요.`));
   const miss = r.words.filter(x => x.s === 'miss' || x.s === 'near'); if (miss.length) R.append(el('p', 'fine', miss.slice(0, 5).map(x => x.h ? `${x.w.replace(/[.,?!"]/g, '')} → ${x.h}` : `${x.w.replace(/[.,?!"]/g, '')} 안 들림`).join(', ')));
   R.append(el('p', 'fine', '들린 말: ' + (r.heard || '없음')));
-  const a = el('div', 'acts'); a.style.justifyContent = 'center'; a.append(btn('link', '발음·억양 체크', () => setMode('pron')));
+  const a = el('div', 'acts'); a.style.justifyContent = 'center'; a.append(btn('link', '발음·억양·속도 체크', () => setMode('pron')));
   if (Object.keys(P.res).length >= Math.min(3, P.ch.length)) a.append(btn('link', '지금까지 결과 보기', summary)); R.append(a);
 }
 function sayFoot(m) {
@@ -323,13 +323,27 @@ async function recTap() {
     } catch { err = CHECK.ready ? '녹음을 분석하지 못했어요. 다시 녹음해 주세요.' : '분석 파일을 받지 못했어요. 연결을 확인하고 다시 눌러 주세요.'; } finally { ac.close(); }
     if (!ok()) return; P.phase = 'idle';
     if (err || o.fail) { drawChunk(); return sayFoot(err || { quiet: '소리가 너무 작아요. 마이크를 가까이 두고 다시 말해 주세요.', noise: '주변 소음이 커서 구절을 알아듣지 못했어요. 조용한 곳에서 다시 말해 주세요.', other: '녹음이 이 구절과 맞지 않아요. 처음부터 끝까지 한 번에 읽어 주세요.' }[o.fail]); }
-    P.pr[i] = o; keepSound(o); countDay(); mark(P.c, p => { p.n++; if (!P.one && Object.keys(P.pr).length === P.ch.length) p.steps[1] = true; }); drawChunk();
+    P.pr[i] = o; keepSound(o); countDay(); mark(P.c, p => { p.n++; if (!P.one && Object.keys(P.pr).length === P.ch.length) p.steps[1] = true; }); drawChunk(); document.querySelector('.glance')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   r.start(); P.phase = 'hear'; sayFoot();
 }
 function keepSound(o) { // 소리별 누적. 소음이 큰 녹음은 빼고, 틀린 구절은 최근 5개만
   if (o.noisy) return; const c = P.ch[P.i], w = {}; for (const f of o.flags) for (const id of f.ids) (w[PRON.RULES[id].g] ||= []).push(f.w); for (const s of o.stress) if (s.bad) (w.st ||= []).push(s.w);
   for (const g in o.n) { const s = snd[g] ||= { id: g, n: 0, bad: 0, ex: [] }; s.n += o.n[g]; s.bad += o.bad[g] || 0; s.ex = s.ex.filter(e => e.t !== c.x); if (o.bad[g]) s.ex = [{ c: P.c.id, t: c.x, w: (w[g] || []).join(', ') }, ...s.ex].slice(0, 5); put('sound', g, s); }
+}
+const TALK = { r: 4.18, std: true }; // 영상이 없는 글의 기준. 영어 인터뷰의 평균 말 속도(Tauroza & Allison, 1990)
+const aim = c => (P.c.v && LIB.pace(P.c.lines, P.c.end, c.w)) || TALK;
+function speedText(p, a) {
+  const s = CHECK.speed(p, a), from = a.std ? '영어 인터뷰 평균 속도' : '원본', and = from + (a.std ? '와' : '과'), n = Math.round(s.k * 100), slowed = YTP && set.rate < 1 && s.v === 'slow' && s.k / set.rate >= .75;
+  return [`${from}의 ${n}%`, s.v === 'ok' ? `${and} 비슷한 빠르기예요.` : s.v === 'fast' ? `${from}보다 빨라요. 강한 단어를 충분히 길게 말하면서 조금 늦춰 보세요.` : slowed ? `지금 들은 ${set.rate}배 속도에는 맞아요. 익숙해지면 원래 속도로 듣고 말해 보세요.` : s.rest ? `말하는 빠르기는 맞는데 중간에 ${p.rest}초 쉬어서 느려졌어요. 끊지 말고 이어 말해 보세요.` : `${from}보다 느려요. to, the, of 같은 짧은 단어를 약하고 짧게 붙이면 빨라져요.`];
+}
+function glance(r, a) { // 맨 위 한눈에 보기: [이름, 값, 설명, 상태, 아래 설명의 제목]
+  const st = r.stress, bad = st.filter(s => s.bad).length, clear = st.filter(s => s.ok).length, s = r.pace && CHECK.speed(r.pace, a), slowed = s && speedText(r.pace, a)[1].startsWith('지금');
+  const T = [['발음', r.N ? `${r.N - r.F}/${r.N}` : '없음', r.N ? r.F ? '바뀐 소리 있음' : '정확해요' : '확인할 소리 없음', r.N ? r.F ? 'w' : 'd' : '', 'c-snd'],
+    ['억양', r.tone ? { up: '끝 올림', down: '끝 내림', flat: '끝 평평' }[r.tone.dir] : '못 읽음', !r.tone ? '구절이 짧아요' : r.tone.range < 3.5 ? '단조로워요' : r.tone.ok === false ? `보통은 끝을 ${r.tone.want === 'rise' ? '올려요' : '내려요'}` : '높낮이 있어요', !r.tone ? '' : r.tone.range < 3.5 || r.tone.ok === false ? 'n' : 'd', 'c-tone'],
+    st.length ? ['강세', `${clear}/${st.length}`, bad ? '강세 위치가 달라요' : clear < st.length ? '일부는 더 뚜렷하게' : '뚜렷해요', bad ? 'w' : clear < st.length / 2 ? 'n' : 'd', 'c-st'] : r.rhythm ? ['강세', r.rhythm.slow ? '강약 약함' : '강약 있음', r.rhythm.slow ? '짧은 단어가 길어요' : '리듬이 좋아요', r.rhythm.slow ? 'n' : 'd', 'c-rh'] : ['강세', '없음', '확인할 단어 없음', '', ''],
+    ['속도', s ? Math.round(s.k * 100) + '%' : '못 읽음', !s ? '빠진 단어가 많아요' : r.pace.few ? '짧아서 참고만' : slowed ? '들은 속도에 맞아요' : { slow: '느려요', fast: '빨라요', ok: '알맞아요' }[s.v], !s || r.pace.few ? '' : s.v === 'ok' || slowed ? 'd' : 'n', 'c-sp']];
+  const g = el('div', 'glance'); g.append(...T.map(([n, v, x, k, to]) => { const b = btn('', null, () => $(to)?.scrollIntoView({ behavior: 'smooth', block: 'start' })); if (k) b.dataset.k = k; b.disabled = !to; b.append(el('small', '', n), el('b', '', v), el('span', '', x)); return b; })); return g;
 }
 const NTH = ['첫', '두', '세', '네', '다섯'];
 function toneText(t) {
@@ -340,22 +354,26 @@ function toneText(t) {
   return [seen, t.ok ? `${t.kind}에서 흔한 억양이에요.` : usual + ' ' + (t.want === 'rise' ? '마지막 단어의 강한 음절부터 끝까지 음을 끌어올려 보세요.' : '마지막 단어에서 음을 뚜렷하게 떨어뜨려 보세요.') + (t.want === 'fall' ? ' 원어민도 말을 이어 가거나 강조할 때는 올리기도 해서 틀렸다고 세지는 않아요.' : ' 원어민도 내려 묻기도 해서 틀렸다고 세지는 않아요.')];
 }
 function drawCheck() {
-  const r = P.pr[P.i], R = $('res'); R.replaceChildren(); if (!r) return; const D = el('div', 'chk'), sec = (t, ...k) => { const s = el('section'); s.append(el('h3', '', t), ...k); D.append(s); };
+  const r = P.pr[P.i], R = $('res'); R.replaceChildren(); if (!r) return; const D = el('div', 'chk'), sec = (id, t, ...k) => { const s = el('section'); s.id = id; s.append(el('h3', '', t), ...k); D.append(s); };
   const L = el('div', 'acts'); L.style.justifyContent = 'center';
   if (P.url && P.urlAt === P.i) L.append(btn('link', '내 녹음 듣기', () => mineAfter(false)), btn('link', YTP ? '원본과 이어 듣기' : '모범 음성과 이어 듣기', () => mineAfter(true)));
-  if (Object.keys(P.pr).length >= Math.min(3, P.ch.length)) L.append(btn('link', '지금까지 결과 보기', summary)); R.append(L);
+  if (Object.keys(P.pr).length >= Math.min(3, P.ch.length)) L.append(btn('link', '지금까지 결과 보기', summary)); const to = aim(P.ch[P.i]); R.append(glance(r, to), L);
   if (r.hiss) D.append(el('p', 'fine', '주변 소음이 있어 f, v, th가 바뀐 것을 놓칠 수 있어요.' + (r.noisy ? ' 소음이 커서 이번 결과는 기록에 넣지 않았어요.' : '')));
-  sec(r.N ? `소리 ${r.N}곳 중 ${r.N - r.F}곳 정확` : '소리', ...(r.flags.length ? r.flags.map(f => { const d = el('div', 'ex'), w = el('b', '', f.w); w.lang = 'en'; d.append(w, ...f.ids.map(id => el('span', '', PRON.RULES[id].near + ' ' + PRON.RULES[id].tip)), hearWord(f.w)); return d; }) : [el('p', '', r.N ? '바뀐 소리를 찾지 못했어요.' : '이 구절에는 확인할 소리가 없어요.')]),
+  sec('c-snd', r.N ? `소리 ${r.N}곳 중 ${r.N - r.F}곳 정확` : '소리', ...(r.flags.length ? r.flags.map(f => { const d = el('div', 'ex'), w = el('b', '', f.w); w.lang = 'en'; d.append(w, ...f.ids.map(id => el('span', '', PRON.RULES[id].near + ' ' + PRON.RULES[id].tip)), hearWord(f.w)); return d; }) : [el('p', '', r.N ? '바뀐 소리를 찾지 못했어요.' : '이 구절에는 확인할 소리가 없어요.')]),
     ...(r.miss.length ? [el('p', 'fine', '알아듣지 못해 채점하지 않은 단어: ' + r.miss.join(', '))] : []), ...(r.skip.length ? [el('p', 'fine', '사전에 없어 채점하지 않은 단어: ' + r.skip.join(', '))] : []));
   if (r.tone) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), [a, b] = toneText(r.tone); svg.id = 'curve'; svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', '내 목소리의 높낮이. ' + a);
-    sec('억양', svg, el('strong', '', a), el('p', '', b), el('p', '', `높낮이 폭은 ${r.tone.range}반음이에요. ` + (r.tone.range < 3.5 ? '단조롭게 들릴 수 있으니 중요한 단어를 더 높고 길게 말해 보세요.' : '단조롭지 않아요.')), ...(r.gaps.length ? [el('p', '', '쉰 곳: ' + r.gaps.map(g => `${g.a}와 ${g.b} 사이 ${g.d.toFixed(1)}초`).join(', '))] : []));
-  } else sec('억양', el('p', '', '구절이 짧거나 소리가 작아 높낮이를 읽지 못했어요.'));
-  if (r.stress.length) sec('단어 강세', ...r.stress.map(s => {
+    sec('c-tone', '억양', svg, el('strong', '', a), el('p', '', b), el('p', '', `높낮이 폭은 ${r.tone.range}반음이에요. ` + (r.tone.range < 3.5 ? '단조롭게 들릴 수 있으니 중요한 단어를 더 높고 길게 말해 보세요.' : '단조롭지 않아요.')), ...(r.gaps.length ? [el('p', '', '쉰 곳: ' + r.gaps.map(g => `${g.a}와 ${g.b} 사이 ${g.d.toFixed(1)}초`).join(', '))] : []));
+  } else sec('c-tone', '억양', el('p', '', '구절이 짧거나 소리가 작아 높낮이를 읽지 못했어요.'));
+  if (r.stress.length) sec('c-st', '단어 강세', ...r.stress.map(s => {
     const d = el('div', 'ex'), w = el('b', '', s.w), g = el('span', 'beat'); w.lang = 'en'; g.setAttribute('role', 'img'); g.setAttribute('aria-label', `${s.n}음절 중 ${s.want + 1}번째가 강한 단어`); for (let i = 0; i < s.n; i++) g.append(el('i', i === s.want ? 'on' : '')); d.append(w, g);
     d.append(el('span', '', s.ok ? '강한 음절이 뚜렷했어요.' : s.bad ? `${NTH[s.got]} 번째 음절이 더 강하게 들렸어요. ${NTH[s.want]} 번째 음절을 길고 크게, 나머지는 짧고 약하게 말해 보세요.` : `강세가 뚜렷하지 않았어요. ${NTH[s.want]} 번째 음절을 더 길고 크게 말해 보세요.`)); if (!s.ok) d.append(hearWord(s.w)); return d;
   }));
-  if (r.rhythm) sec('리듬', el('p', '', (r.rhythm.slow ? 'to, the, of 같은 짧은 단어까지 길게 말했어요. 더 약하게 붙여 말해 보세요.' : '짧은 단어를 약하게 말해 강약이 있는 리듬에 가까워요.') + (r.rhythm.slow && r.rhythm.long.length ? ' 길었던 단어: ' + r.rhythm.long.join(', ') : '')));
+  if (r.rhythm) sec('c-rh', '문장 리듬', el('p', '', (r.rhythm.slow ? 'to, the, of 같은 짧은 단어까지 길게 말했어요. 더 약하게 붙여 말해 보세요.' : '짧은 단어를 약하게 말해 강약이 있는 리듬에 가까워요.') + (r.rhythm.slow && r.rhythm.long.length ? ' 길었던 단어: ' + r.rhythm.long.join(', ') : '')));
+  if (r.pace) { const [a, b] = speedText(r.pace, to), g = el('div', 'pace'), i = el('i'); i.style.left = Math.max(0, Math.min(100, (r.pace.r / to.r - .4) / 1.2 * 100)) + '%'; g.append(i); g.setAttribute('role', 'img'); g.setAttribute('aria-label', a);
+    const e = el('div', 'ends'); e.append(el('span', '', '느림'), el('span', '', '알맞음'), el('span', '', '빠름'));
+    sec('c-sp', '속도', el('strong', '', a), g, e, el('p', '', r.pace.few ? '구절이 짧아 속도는 참고만 하세요.' : b), el('p', 'fine', `내 속도는 초당 ${r.pace.r.toFixed(1)}음절(분당 약 ${r.pace.wpm}단어), ${to.std ? '영어 인터뷰 평균은' : '이 구간 원본은'} 초당 약 ${to.r.toFixed(1)}음절이에요.`)); }
+  else sec('c-sp', '속도', el('p', '', '알아듣지 못한 단어가 많아 속도를 재지 않았어요.'));
   R.append(D); if (r.curve && $('curve')) drawCurve($('curve'), r.curve);
 }
 const hearWord = w => { const b = btn('link', YTP ? '원본 구절 듣기' : '듣기', () => { if (YTP) return hearChunk(); P.tok = {}; P.phase = 'idle'; sayFoot(); play([{ w: 'S', x: w }]); }); b.style.justifySelf = 'start'; return b; };
@@ -375,7 +393,10 @@ function drawCurve(svg, c) {
 }
 function checkSummary() {
   const v = el('div'), done = P.ch.map((c, i) => ({ c, i, r: P.pr[i] })).filter(x => x.r), bad = done.filter(x => !good(x.r)), n = {}, b = {}; for (const { r } of done) for (const g in r.n) { n[g] = (n[g] || 0) + r.n[g]; b[g] = (b[g] || 0) + (r.bad[g] || 0); }
-  v.append(el('h3', '', done.length ? '발음·억양 결과' : '아직 체크한 구절이 없어요'), el('p', 'fine', `${P.ch.length}개 구절 중 ${done.length}개를 체크했어요.`), ...bars(Object.keys(n).map(g => ({ id: g, n: n[g], bad: b[g] }))));
+  v.append(el('h3', '', done.length ? '발음·억양·속도 결과' : '아직 체크한 구절이 없어요'), el('p', 'fine', `${P.ch.length}개 구절 중 ${done.length}개를 체크했어요.`), ...bars(Object.keys(n).map(g => ({ id: g, n: n[g], bad: b[g] }))));
+  const sp = done.filter(x => x.r.pace && !x.r.pace.few).map(x => CHECK.speed(x.r.pace, aim(x.c))), tn = done.filter(x => x.r.tone);
+  if (sp.length) v.append(el('p', '', `속도: 평균 ${Math.round(sp.reduce((a, x) => a + x.k, 0) / sp.length * 100)}%. ${sp.length}개 구절 중 알맞음 ${sp.filter(x => x.v === 'ok').length}, 느림 ${sp.filter(x => x.v === 'slow').length}, 빠름 ${sp.filter(x => x.v === 'fast').length}개예요.`));
+  if (tn.length) v.append(el('p', '', `억양: ${tn.length}개 구절 중 ${tn.filter(x => x.r.tone.range < 3.5).length}개가 단조로웠어요.`));
   if (bad.length) v.append(el('h3', '', '다시 말해 볼 구절'), ...bad.map(x => { const q = btn('ln', null, () => { sayView(); toChunk(x.i); }), t = el('span'); t.lang = 'en'; paint(t, x.r.words); q.append(t, el('small', '', [...x.r.flags.map(f => `${f.w}: ${CHECK.GROUP[PRON.RULES[f.ids[0]].g]}`), ...x.r.stress.filter(s => s.bad).map(s => s.w + ': 강세')].join(', '))); return q; }));
   const box = el('div'); if (!YTP && bad.length) { const q = btn('btn line', 'Claude에게 코칭 받기', () => coach(null, box, q, bad)); q.style.marginTop = '18px'; v.append(q); } v.append(box);
   $('view').replaceChildren(v); $('view').scrollTop = 0; $('type').hidden = true; mic('mic', '다시 말하기', false); $('mic').onclick = () => { sayView(); toChunk(bad[0]?.i ?? 0); }; msg(bad.length ? '빨간 버튼을 누르면 고칠 구절부터 다시 말해요.' : '이제 소리에 겹쳐서 말해 볼 차례예요.');
@@ -395,7 +416,7 @@ async function coach(done, box, b, pron) {
   if (!sample) return msg(NOAI); const me = P; b.disabled = true; b.textContent = '살펴보는 중이에요'; P.ctl = new AbortController(); const out = el('div', 'box');
   const list = pron ? [] : done.filter(x => x.r.score < 100).sort((a, c) => a.r.score - c.r.score).slice(0, 10);
   try {
-    const facts = pron && `You are a pronunciation and shadowing coach for an adult Korean learner of English. An on-device acoustic analysis checked phrases the learner recorded. You did not hear the audio, and the analysis can be wrong, so never present a finding as certain.\n\n${pron.slice(0, 10).map((x, i) => `${i + 1}. ${x.c.x}\n   Findings: ${[...x.r.flags.map(f => `"${f.w}": ${f.ids.map(id => ({ END: 'extra vowel after the final consonant', CL: 'extra vowel inside the first consonant cluster' }[id] || id.replace('>', ' sounded like ') + ' (ARPAbet)')).join(', ')}`), ...x.r.stress.filter(s => s.bad).map(s => `"${s.w}": stress heard on syllable ${s.got + 1}, should be ${s.want + 1}`), ...(x.r.tone?.ok === false ? [`sentence ending went ${x.r.tone.dir}, more often it goes ${x.r.tone.want} (style, not an error)`] : []), ...(x.r.rhythm?.slow ? ['function words too long: ' + x.r.rhythm.long.join(', ')] : [])].join('; ')}`).join('\n')}\n\nFind what matters most across these. Reply with only JSON, Korean text in 해요체, plain and concrete, no flattery:\n{"pattern":"가장 먼저 고칠 점 한두 문장","tips":[{"en":"short part of a phrase above, copied exactly","say":"입 모양, 혀 위치, 강세나 억양을 한국어로 구체적으로","why":"고치면 어떻게 다르게 들리는지 한 문장"}]}\n2 to 4 tips.`;
+    const facts = pron && `You are a pronunciation and shadowing coach for an adult Korean learner of English. An on-device acoustic analysis checked phrases the learner recorded. You did not hear the audio, and the analysis can be wrong, so never present a finding as certain.\n\n${pron.slice(0, 10).map((x, i) => `${i + 1}. ${x.c.x}\n   Findings: ${[...x.r.flags.map(f => `"${f.w}": ${f.ids.map(id => ({ END: 'extra vowel after the final consonant', CL: 'extra vowel inside the first consonant cluster' }[id] || id.replace('>', ' sounded like ') + ' (ARPAbet)')).join(', ')}`), ...x.r.stress.filter(s => s.bad).map(s => `"${s.w}": stress heard on syllable ${s.got + 1}, should be ${s.want + 1}`), ...(x.r.tone?.ok === false ? [`sentence ending went ${x.r.tone.dir}, more often it goes ${x.r.tone.want} (style, not an error)`] : []), ...(x.r.rhythm?.slow ? ['function words too long: ' + x.r.rhythm.long.join(', ')] : []), ...(x.r.pace && !x.r.pace.few && CHECK.speed(x.r.pace, aim(x.c)).v !== 'ok' ? [`speaking rate ${Math.round(CHECK.speed(x.r.pace, aim(x.c)).k * 100)}% of the reference (approximate)`] : [])].join('; ')}`).join('\n')}\n\nFind what matters most across these. Reply with only JSON, Korean text in 해요체, plain and concrete, no flattery:\n{"pattern":"가장 먼저 고칠 점 한두 문장","tips":[{"en":"short part of a phrase above, copied exactly","say":"입 모양, 혀 위치, 강세나 억양을 한국어로 구체적으로","why":"고치면 어떻게 다르게 들리는지 한 문장"}]}\n2 to 4 tips.`;
     const r = await sample.json(facts || `You are a pronunciation and shadowing coach for an adult Korean learner of English. The learner repeated phrases aloud and a speech recognizer wrote down what it heard. You did not hear the audio. A mismatch can be the learner's pronunciation, a skipped weak word, or a recognizer error, so describe likely causes, never certain ones. Do not comment on intonation or claim to have heard anything.\n\n${list.map((x, i) => `${i + 1}. Target: ${x.c.x}\n   Heard: ${x.r.heard}\n   Not matched: ${x.r.words.filter(w => w.s === 'miss' || w.s === 'near').map(w => w.w).join(', ')}`).join('\n')}\n\nLook for a pattern across the mismatches (weak function words, linking, word endings, specific sounds hard for Korean speakers). Reply with only JSON, Korean text in 해요체, plain and concrete, no flattery:\n{"pattern":"가장 두드러진 경향 한두 문장","tips":[{"en":"short part of a target phrase, copied exactly","say":"소리 내는 법: 연음, 약하게 말하는 단어, 강세 위치를 한국어로","why":"왜 그렇게 들렸을 수 있는지 한 문장"}]}\n2 to 4 tips.`, { signal: P.ctl.signal, cache: false });
     if (P !== me) return; out.append(el('p', '', str(r?.pattern)), ...arr(r?.tips).slice(0, 4).map(t => { const d = el('div', 'ex'), e = el('b', '', str(t?.en)); e.lang = 'en'; d.append(e, el('span', '', str(t?.say)), el('span', 'fine', str(t?.why)), btn('link', '듣기', () => play([{ w: 'S', x: str(t?.en) }]))); d.lastChild.style.justifySelf = 'start'; return d; }), el('p', 'fine', pron ? 'Claude는 소리를 직접 듣지 못하고, 앱의 분석 결과를 보고 조언해요.' : 'Claude는 소리를 직접 듣지 못하고, 인식된 글자를 보고 추정해요.')); b.remove(); box.replaceChildren(out);
   } catch (e) { if (P !== me || e?.code === 'cancelled') return; b.disabled = false; b.textContent = '다시 코칭 받기'; box.replaceChildren(el('p', '', ERR[e?.code] || '코칭을 가져오지 못했어요.')); }

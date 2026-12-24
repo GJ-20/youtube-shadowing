@@ -101,7 +101,14 @@ const LIB = (() => {
   function spans(L, end) {
     const o = []; for (let i = 0; i < L.length;) { let j = i; while (j < L.length && L[j].t === L[i].t) j++; const z = Math.max(L[i].t + .8, j < L.length ? L[j].t : end), n = L.slice(i, j).reduce((a, x) => a + x.x.length, 0); let c = 0; for (; i < j; i++) { const a = L[i].t; o.push([a + (z - a) * c / n, a + (z - a) * (c + L[i].x.length) / n]); c += L[i].x.length; } } return o;
   }
+  const syl = w => { w = bare(w).replace(/'/g, ''); if (/^\d+$/.test(w)) return num(+w).reduce((n, x) => n + syl(x), 0); return w && Math.max(1, (w.replace(/(?:[^laeiouy]es|[^tdaeiouy]ed|[^l]e)$/, m => m[0]).match(/[aeiouy]+/g) || []).length); };
+  const count = t => { const W = words(t.replace(/\[[^\]]*\]/g, ' ')).filter(w => bare(w)); return { s: W.reduce((n, w) => n + syl(w), 0), w: W.length }; };
+  // 이 화자가 구간에서 말한 평균 속도(초당 음절, 분당 단어). 자막 시각이 초 단위라 한 문장이 아니라 8초 넘게 모아서 셉니다
+  function pace(L, end, who) {
+    const T = spans(L, end), sum = f => L.reduce((o, l, i) => { if (f(l)) { const c = count(l.x); o.s += c.s; o.w += c.w; o.d += T[i][1] - T[i][0]; } return o; }, { s: 0, w: 0, d: 0 });
+    let o = sum(l => l.w === who); if (o.d < 8) o = sum(() => true); return o.d < 8 ? null : { r: o.s / o.d };
+  }
   const video = u => (String(u).match(/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)([\w-]{11})/) || [])[1] || '';
-  return { clean, chunk, align, split, words, bare, timed, spans, video };
+  return { clean, chunk, align, split, words, bare, timed, spans, video, count, pace };
 })();
 if (typeof module !== 'undefined') module.exports = LIB;
