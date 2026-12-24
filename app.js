@@ -167,7 +167,7 @@ $('oX').maxLength = 400000; $('oU').value = ls.get('oU') || ''; $('oT').value = 
 for (const k of ['oU', 'oT', 'oX']) $(k).oninput = () => ls.set(k, $(k).value);
 $('oGo').onclick = () => { const first = $('oX').value.trim().match(/^(https?:\/\/\S+)\n([\s\S]*)$/); if (first && LIB.video(first[1]) && !$('oU').value.trim()) { $('oU').value = first[1]; $('oX').value = first[2]; } const u = $('oU').value.trim(), v = LIB.video(u), L = v && LIB.timed($('oX').value); if (u && !v) { $('oM').textContent = '유튜브 주소를 확인해 주세요.'; return; }
   if (v && !L) { $('oM').textContent = '영상 소리에 맞추려면 시각이 있는 자막이 필요해요. 유튜브의 "스크립트 표시"에 나온 글을 시각까지 함께 복사해 넣어 주세요.'; return; }
-  const o = v ? addVideo($('oT').value.trim(), v, L) : addScript($('oT').value.trim(), $('oX').value); if (!o) { $('oM').textContent = '영어 문장을 넣어 주세요.'; return; } $('oT').value = $('oX').value = $('oU').value = ''; ls.set('oU', ''); ls.set('oT', ''); ls.set('oX', ''); $('oM').textContent = `${o.clips.length}개 구간으로 추가했어요.` + (db || YTP ? '' : ' 이 화면에서는 저장되지 않아 창을 닫으면 사라져요.'); drawHome(); };
+  const o = v ? addVideo($('oT').value.trim(), v, L) : addScript($('oT').value.trim(), $('oX').value); if (!o) { $('oM').textContent = '영어 문장을 넣어 주세요.'; return; } $('oT').value = $('oX').value = $('oU').value = ''; ls.set('oU', ''); ls.set('oT', ''); ls.set('oX', ''); openParts.add(o.id); $('oM').textContent = `${o.clips.length}개 구간으로 추가했어요.` + (db || YTP ? '' : ' 이 화면에서는 저장되지 않아 창을 닫으면 사라져요.'); drawHome(); };
 
 /* ---------- 연습 화면 공통 ---------- */
 let P = null; // {c, step, L, ch, i, phase, res, turns}
