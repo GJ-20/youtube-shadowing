@@ -4,6 +4,7 @@ async function grab(page) {
   const wait = ms => new Promise(r => setTimeout(r, ms)), all = s => [...document.querySelectorAll(s)];
   const v = (location.href.match(/youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/)([\w-]{11})/) || [])[1];
   if (!v) return alert('유튜브 영상 화면에서 눌러 주세요.');
+  if (/\/shorts\//.test(location.href)) { alert('쇼츠는 일반 영상 화면으로 바꿔 열게요. 열린 화면에서 북마크를 한 번 더 눌러 주세요.'); location.href = 'https://www.youtube.com/watch?v=' + v; return; }
   const read = () => all('transcript-segment-view-model, ytd-transcript-segment-renderer').filter(s => s.offsetParent).map(s => {
     const t = (s.textContent.match(/\d+(?::\d\d)+/) || [])[0], x = s.querySelector('.segment-text') || s.querySelector('span');
     return t && x && x.textContent.trim() ? t + ' ' + x.textContent.replace(/\s+/g, ' ').trim() : '';

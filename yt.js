@@ -1,13 +1,13 @@
 // 유튜브 공식 플레이어(IFrame API)로 원본 소리를 구간만 재생합니다. 플레이어는 가리지 않고 늘 화면에 보이게 둡니다.
 window.YTP = (() => {
-  let p = null, vid = '', run = 0, api = null; const wait = ms => new Promise(r => setTimeout(r, ms));
+  let p = null, cur = '', vid = '', run = 0, api = null; const wait = ms => new Promise(r => setTimeout(r, ms));
   const getApi = () => api ||= new Promise((ok, no) => { window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { api = null; no({ code: 'net' }); }; document.head.append(s); });
   async function load(v) {
-    if (vid === v && p) return p.ok; vid = v; await getApi();
-    if (p) { p.err = 0; p.cueVideoById(v); return; }
+    vid = v; await getApi(); if (vid !== v) return;
+    if (p) { await p.ok; if (cur !== v && vid === v) { cur = v; p.err = 0; p.cueVideoById(v); } return; } // 준비되기 전에 다시 불려도 플레이어는 하나만
     const o = document.getElementById('yt-box'); o.replaceChildren(document.createElement('div'));
     p = new YT.Player(o.firstChild, { videoId: v, width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, controls: 1 }, events: { onReady: () => done(), onError: e => { p.err = e.data; } } });
-    let done; p.ok = new Promise(r => { done = r; }); await p.ok;
+    cur = v; let done; p.ok = new Promise(r => { done = r; }); await p.ok;
   }
   // segs: [{from, to}]. 결과: ok 끝까지, cut 멈춤, tap 재생이 시작되지 않음, block 퍼가기 금지·삭제
   async function play(v, segs, rate, at) {

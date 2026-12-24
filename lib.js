@@ -89,7 +89,7 @@ const LIB = (() => {
   }
   // 유튜브 '스크립트 표시'에서 복사한 글(0:09 다음 줄에 문장)을 [{t, x}] 문장 목록으로. 시각이 없으면 null
   function timed(text) {
-    const L = text.replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean), cue = []; let cur = null;
+    const L = text.replace(/\r/g, '').replace(/>{2,}/g, ' ').split('\n').map(x => x.trim()).filter(Boolean), cue = []; let cur = null;
     for (const l of L) { if (/[가-힣]/.test(l) && !/^\[?\d+:\d/.test(l)) continue; /* 스크립트 창에 끼어 있는 챕터 제목과 한국어 설명 */ if (/^(?:\d+\s*(?:시간|분|초|hours?|minutes?|seconds?),?\s*)+$/i.test(l)) continue; const m = l.match(/^\[?((?:\d{1,2}:)?\d{1,3}:\d{2})(?:\.\d+)?\]?\s*(?:(?:\d+\s*(?:시간|분|초|hours?|minutes?|seconds?),?\s*)+)?(.*)$/); if (m) { cue.push(cur = { t: m[1].split(':').reduce((a, b) => a * 60 + +b, 0), x: m[2] }); } else if (cur) cur.x += ' ' + l; }
     const C = cue.filter(c => /[a-z]/i.test(c.x)); if (C.length < 2) return null;
     const W = C.flatMap((c, i) => { const w = words(c.x), end = C[i + 1]?.t ?? c.t + w.length / 2.5; return w.map((x, k) => ({ x, t: c.t + (Math.max(c.t, end) - c.t) * k / w.length })); }), out = []; let a = 0;

@@ -109,7 +109,8 @@ const WHY = {
 const queue = {};
 let loaded = false;
 const listOf = n => db.collection(`data/users/${uid}/lists/${n}`);
-const keep = () => ls.set('state', JSON.stringify({ prog, days, snd, own, ko })); // 웹페이지에서는 이 브라우저에 저장
+const keep = () => { try { localStorage.setItem('state', JSON.stringify({ prog, days, snd, own, ko })); } catch { warn('이 브라우저의 저장 공간이 차서 저장하지 못했어요. 안 쓰는 영상을 삭제해 주세요.'); } }; // 웹페이지에서는 이 브라우저에 저장
+function restore() { try { const o = JSON.parse(ls.get('state') || '{}'); prog = o.prog || {}; days = o.days || {}; snd = o.snd || {}; own = o.own || []; ko = o.ko || {}; } catch {} }
 function put(list, id, data) { // 문서마다 한 번에 하나씩
   if (YTP) return keep();
   if (!db || !loaded) return; const key = list + '/' + id, q = queue[key] ||= { busy: false, next: null }; q.next = data; if (q.busy) return; q.busy = true;
@@ -134,10 +135,10 @@ function drawHome() {
   $('week').replaceChildren(...[...'월화수목금토일'].map((w, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); const n = days[dayKey(d)]?.n, x = el('div', '', w), b = el('b', '', n || ''); if (n) b.dataset.n = n; x.setAttribute('aria-label', `${w}요일 ${n || 0}번 말함`); x.append(b); return x; }));
   const weak = Object.values(prog).flatMap(p => { const c = find(p.id); return c ? p.weak.map(w => ({ ...w, c, at: p.at })) : []; }).sort((a, b) => b.at - a.at);
   $('weakS').hidden = !weak.length;
-  $('weakL').replaceChildren(...weak.slice(0, 5).map(w => { const d = el('div', 'weak'), a = el('div', 'acts'); a.append(btn('link', '말해 보기', () => { mode = 'word'; ls.set('mode', mode); open(w.c.id, 1, w.t); }), btn('link', '빼기', () => { mark(w.c, p => { p.weak = p.weak.filter(x => x.t !== w.t); }); drawHome(); })); const t = el('p', '', w.t); t.lang = 'en'; d.append(t, el('small', '', `${w.c.title}, ${w.s}점`), a); return d; }));
+  $('weakL').replaceChildren(...weak.slice(0, 5).map(w => { const d = el('div', 'weak'), a = el('div', 'acts'); a.append(btn('link', '말해 보기', () => { mode = 'word'; open(w.c.id, 1, w.t); }), btn('link', '빼기', () => { mark(w.c, p => { p.weak = p.weak.filter(x => x.t !== w.t); }); drawHome(); })); const t = el('p', '', w.t); t.lang = 'en'; d.append(t, el('small', '', `${w.c.title}, ${w.s}점`), a); return d; }));
   const S = Object.values(snd).filter(x => x.n); $('sndS').hidden = !S.length; $('sndL').replaceChildren(...bars(S));
   const ex = S.filter(x => x.bad).sort((a, b) => b.bad / b.n - a.bad / a.n).flatMap(x => x.ex.filter(e => find(e.c)).slice(0, 2).map(e => ({ ...e, g: x.id }))).slice(0, 4);
-  $('sndX').replaceChildren(...ex.map(e => { const d = el('div', 'weak'), t = el('p', '', e.t); t.lang = 'en'; d.append(t, el('small', '', CHECK.GROUP[e.g] + (e.w ? ': ' + e.w : '')), btn('link', '다시 체크', () => { mode = 'pron'; ls.set('mode', mode); open(e.c, 1, e.t); })); d.lastChild.style.display = 'block'; return d; }));
+  $('sndX').replaceChildren(...ex.map(e => { const d = el('div', 'weak'), t = el('p', '', e.t); t.lang = 'en'; d.append(t, el('small', '', CHECK.GROUP[e.g] + (e.w ? ': ' + e.w : '')), btn('link', '다시 체크', () => { mode = 'pron'; open(e.c, 1, e.t); })); d.lastChild.style.display = 'block'; return d; }));
   if (clips.length) $('recL').replaceChildren(...REC.map(a => row(clips.find(c => c.id === 's' + a))));
   $('partS').hidden = !clips.length; if (clips.length) $('partL').replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map(n => {
     const C = clips.filter(c => c.part === n), d = el('details', 'part'), s = el('summary', '', `${n * 5}분부터`); s.append(el('small', '', `${C.length}개 구간 중 ${C.filter(c => prog[c.id]?.best).length}개 연습`));
@@ -270,7 +271,7 @@ const state = i => mode === 'pron' ? P.pr[i] && (good(P.pr[i]) ? 'd' : 'w') : P.
 function drawDots() { $('dots').replaceChildren(...P.ch.map((_, i) => { const b = btn(state(i) || '', null, () => { toChunk(i); }); b.setAttribute('aria-label', `${i + 1}번째 구절`); if (i === P.i) b.setAttribute('aria-current', 'true'); b.append(el('i')); return b; })); }
 function toChunk(i) { quiet(); P.i = i; P.phase = 'idle'; drawChunk(); }
 function drawChunk() {
-  const c = P.ch[P.i], r = (mode === 'pron' ? P.pr : P.res)[P.i]; [...$('mode').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === mode)); $('who').textContent = `${P.c.own && !YTP ? '' : { S: 'Sebastian', H: '진행자', '?': '화자 불명확' }[c.w] + ', '}${P.i + 1}/${P.ch.length}`;
+  const c = P.ch[P.i], r = (mode === 'pron' ? P.pr : P.res)[P.i]; [...$('mode').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === mode)); $('who').textContent = `${P.c.own && !/^ys\d/.test(P.c.id) ? '' : { S: 'Sebastian', H: '진행자', '?': '화자 불명확' }[c.w] + ', '}${P.i + 1}/${P.ch.length}`;
   if (r) paint($('cap'), r.words); else $('cap').textContent = c.x; drawDots(); mode === 'pron' ? drawCheck() : drawRes(); if (YTP && c.a != null) $('res').append(nudge()); sayFoot();
 }
 function drawRes() {
@@ -515,7 +516,9 @@ async function feedback() {
 document.addEventListener('click', e => { if (e.detail > 0 && P) e.target.closest('button')?.blur(); });
 for (const type of ['keydown', 'keyup']) document.addEventListener(type, e => { const a = document.activeElement; if (e.code !== 'Space' || !P || e.ctrlKey || e.metaKey || e.altKey || (a && a !== $('mic') && /^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(a.tagName))) return; e.preventDefault(); if (type === 'keydown' && !e.repeat && !$('mic').disabled) $('mic').click(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && P && ['play', 'sim'].includes(P.phase) && P.step !== 3) { quiet(); P.phase = 'idle'; go(P.step); } });
-if (YTP) { try { const o = JSON.parse(ls.get('state') || '{}'); prog = o.prog || {}; days = o.days || {}; snd = o.snd || {}; own = o.own || []; ko = o.ko || {}; } catch {} $('steps').lastElementChild.hidden = true; }
+if (YTP) { restore(); // 같은 페이지를 여러 탭에 열어도 서로의 기록과 영상을 지우지 않게, 다른 탭이 저장하면 다시 읽습니다
+  const again = () => { restore(); if (!P) drawHome(); }; addEventListener('storage', e => { if (e.key === 'state') again(); }); addEventListener('pageshow', e => { if (e.persisted) again(); });
+  $('steps').lastElementChild.hidden = true; }
 function setUp() { // 웹페이지에만 있는 유튜브 영상 추가 칸
   if (!YTP) return; const b = $('grab'); b.href = 'javascript:' + encodeURIComponent(`(${grab})(${JSON.stringify(location.origin + location.pathname)})`); b.onclick = e => { e.preventDefault(); $('addM').textContent = '누르지 말고 북마크바로 끌어다 놓으세요. 그다음 유튜브 영상 화면에서 눌러요.'; }; $('setup').open = !ls.get('sent');
   $('addGo').onclick = () => { const v = LIB.video($('addU').value.trim()), o = own.find(x => x.v === v); if (!v) { $('addM').textContent = '유튜브 주소를 확인해 주세요.'; return; }

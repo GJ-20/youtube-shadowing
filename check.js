@@ -42,7 +42,7 @@ const CHECK = (() => {
       o.tone = { ...E, dir, ok, range: +S.range.toFixed(1) };
       const a = r.b - .05, z = r.e + .1; o.curve = { a, z, cut: S.tail[0].t, pts: tr.pts.filter(p => p.t >= a && p.t <= z), words: r.filter(x => x.b != null).map(x => ({ w: x.raw, t: (x.b + x.e) / 2 })) };
     }
-    const seq = r.filter(x => x.b != null); o.gaps = seq.slice(1).map((x, k) => ({ d: x.b - seq[k].e, a: seq[k].raw, b: x.raw })).filter(g => g.d >= .35);
+    o.gaps = r.slice(1).map((x, k) => ({ d: x.b - r[k].e, a: r[k].raw, b: x.raw })).filter(g => g.d >= .35); // 위치를 모르는 단어(사전에 없는 이름 등) 옆은 NaN이라 빠집니다
     if (miss.length <= known.length / 4 && r.e > r.b) { const c = LIB.count(text), d = r.e - r.b, rest = o.gaps.reduce((n, g) => n + g.d, 0); o.pace = { r: c.s / d, talk: c.s / (d - rest), wpm: Math.round(c.w / d * 60), rest: +rest.toFixed(1), few: c.s < 6 }; }
     const R = r.every(x => x.ph) ? PROSODY.rhythm(r.map(x => ({ w: x.w, raw: x.raw, d: x.e - x.b, n: PROSODY.vowels(x.ph) }))) : null;
     if (R) o.rhythm = { p: Math.round(R.ratio * 100), slow: R.ratio > .9, long: [...new Set(R.long)] };
