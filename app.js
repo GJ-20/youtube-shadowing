@@ -190,7 +190,7 @@ function takeVideo(o) { // 북마크가 넘긴 유튜브 스크립트 {v, title,
   const id = 'v' + o.v; own = own.filter(x => x.id !== id); for (const k in ko) if (k.startsWith(id + '-')) delete ko[k]; const n = addVideo(str(o.title).slice(0, 80), o.v, L, id); openParts.add(id); return `"${n.title}"을 ${n.clips.length}개 구간으로 나눴어요. 아래에서 구간을 고르세요.`;
 }
 function receive() {
-  const y = location.hash.match(/^#y=([\w-]+)$/); if (y) { history.replaceState(null, '', location.pathname); let t; try { t = takeVideo(unpack(y[1])); } catch { t = '스크립트를 읽지 못했어요. 유튜브에서 다시 보내 주세요.'; } if (P) $('back').click(); else drawHome(); ls.set('sent', '1'); setUp(); $('addM').textContent = t; $('addU').scrollIntoView(); return; }
+  const y = location.hash.match(/^#y=([\w-]+)$/); if (y) { history.replaceState(null, '', location.pathname); let t; try { t = takeVideo(unpack(y[1])); } catch { t = '스크립트를 읽지 못했어요. 유튜브에서 다시 보내 주세요.'; } if (P) $('back').click(); else drawHome(); ls.set('sent', '1'); setUp(); $('addM').textContent = t; $('addM').scrollIntoView({ block: 'center' }); return; }
   const m = location.hash.match(/^#d=([\w-]+)$/); if (!m) return; history.replaceState(null, '', location.pathname);
   try {
     const o = unpack(m[1]); if (!/^[\w-]{11}$/.test(o.v) || !Array.isArray(o.L) || !o.L.length) return;
@@ -521,6 +521,7 @@ if (YTP) { restore(); // 같은 페이지를 여러 탭에 열어도 서로의 �
   $('steps').lastElementChild.hidden = true; }
 function setUp() { // 웹페이지에만 있는 유튜브 영상 추가 칸
   if (!YTP) return; const b = $('grab'); b.href = 'javascript:' + encodeURIComponent(`(${grab})(${JSON.stringify(location.origin + location.pathname)})`); b.onclick = e => { e.preventDefault(); $('addM').textContent = '누르지 말고 북마크바로 끌어다 놓으세요. 그다음 유튜브 영상 화면에서 눌러요.'; }; $('setup').open = !ls.get('sent');
+  if (!PC && matchMedia('(pointer:coarse)').matches) { $('phone').hidden = false; $('steps3').hidden = $('setup').hidden = $('addBox').hidden = true; $('paste').open = true; } // 휴대폰에는 북마크바가 없습니다
   $('addGo').onclick = () => { const v = LIB.video($('addU').value.trim()), o = own.find(x => x.v === v); if (!v) { $('addM').textContent = '유튜브 주소를 확인해 주세요.'; return; }
     if (o) { openParts.add(o.id); drawHome(); $('addM').textContent = '이미 추가한 영상이에요. 아래에서 구간을 고르세요.'; $('addU').value = ''; return; }
     window.open('https://www.youtube.com/watch?v=' + v, '_blank', 'noopener'); $('addM').textContent = '새로 열린 유튜브 화면에서 북마크바의 "쉐도잉으로 보내기"를 누르세요.'; $('addU').value = ''; };
