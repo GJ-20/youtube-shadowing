@@ -189,7 +189,7 @@ function takeVideo(o) { // 북마크가 넘긴 유튜브 스크립트 {v, title,
   const id = 'v' + o.v; own = own.filter(x => x.id !== id); for (const k in ko) if (k.startsWith(id + '-')) delete ko[k]; const n = addVideo(str(o.title).slice(0, 80), o.v, L, id); openParts.add(id); return `"${n.title}"을 ${n.clips.length}개 구간으로 나눴어요. 아래에서 구간을 고르세요.`;
 }
 function receive() {
-  const y = location.hash.match(/^#y=([\w-]+)$/); if (y) { history.replaceState(null, '', location.pathname); let t; try { t = takeVideo(unpack(y[1])); } catch { t = '스크립트를 읽지 못했어요. 유튜브에서 다시 보내 주세요.'; } if (P) $('back').click(); else drawHome(); ls.set('sent', '1'); setUp(); $('addM').textContent = t; $('addS').scrollIntoView(); return; }
+  const y = location.hash.match(/^#y=([\w-]+)$/); if (y) { history.replaceState(null, '', location.pathname); let t; try { t = takeVideo(unpack(y[1])); } catch { t = '스크립트를 읽지 못했어요. 유튜브에서 다시 보내 주세요.'; } if (P) $('back').click(); else drawHome(); ls.set('sent', '1'); setUp(); $('addM').textContent = t; $('addU').scrollIntoView(); return; }
   const m = location.hash.match(/^#d=([\w-]+)$/); if (!m) return; history.replaceState(null, '', location.pathname);
   try {
     const o = unpack(m[1]); if (!/^[\w-]{11}$/.test(o.v) || !Array.isArray(o.L) || !o.L.length) return;
