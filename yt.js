@@ -5,7 +5,7 @@ window.YTP = (() => {
   async function load(v) {
     vid = v; await getApi(); if (vid !== v) return;
     if (p) { await p.ok; const fresh = cur !== v; if (cur !== v && vid === v) { cur = v; p.err = 0; p.cueVideoById(v); }
-      for (let i = 0; i < 160 && vid === v && !p.err && p.getVideoData().video_id !== v; i++) await wait(50); // 새 영상이 준비되기 전의 재생 명령은 유튜브가 버립니다
+      for (let i = 0; i < 160 && vid === v && !p.err && p.getVideoData()?.video_id !== v; i++) await wait(50); // 새 영상이 준비되기 전의 재생 명령은 유튜브가 버립니다
       for (let i = 0; i < 40 && fresh && vid === v && !p.err && p.getPlayerState() !== 5; i++) await wait(50); return; } // 준비되기 전에 다시 불려도 플레이어는 하나만
     const o = document.getElementById('yt-box'); o.replaceChildren(document.createElement('div'));
     p = new YT.Player(o.firstChild, { videoId: v, width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, controls: 1 }, events: { onReady: () => done(), onError: e => { p.err = e.data; } } });
