@@ -320,7 +320,10 @@ async function recTap() {
   if (!CAN_REC) return; hush(); const me = P, i = P.i, tok = P.tok = {}, ok = () => P === me && P.i === i && P.step === 1 && P.tok === tok;
   P.phase = 'open'; delete P.pr[i]; drawChunk(); remember(); let ac; try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} let st;
   try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
-  catch (e) { ac?.close(); if (ok()) { P.phase = 'idle'; sayFoot(e?.name === 'NotFoundError' ? WHY.no_mic : e?.name === 'NotReadableError' ? '다른 앱이 마이크를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '녹음이 허용되지 않았어요. 허용 창에서 허용을 고르고 다시 눌러 주세요. 허용 창이 없으면 Claude 앱 대신 휴대폰이나 컴퓨터의 Chrome에서 열어 주세요.'); } return; }
+  catch (e) {
+    ac?.close(); if (!ok()) return; P.phase = 'idle';
+    if (!YTP && e?.name === 'NotAllowedError' && canHear()) { mode = 'word'; drawChunk(); return sayFoot('이 창에서는 녹음이 막혀 있어 단어 확인으로 바꿨어요. 억양·강세·속도 체크는 Chrome에서 열거나 위의 "원본 음성으로"를 눌러서 하세요.'); } // Claude 앱 안에서는 녹음이 안 되고 받아쓰기만 됩니다
+    sayFoot(e?.name === 'NotFoundError' ? WHY.no_mic : e?.name === 'NotReadableError' ? '다른 앱이 마이크를 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.' : '녹음이 허용되지 않았어요. 허용 창에서 허용을 고르고 다시 눌러 주세요. 허용 창이 없으면 ' + (YTP ? '주소창 왼쪽의 사이트 설정에서 마이크를 허용해 주세요.' : 'Claude 앱 대신 휴대폰이나 컴퓨터의 Chrome에서 열어 주세요.')); return; }
   ls.set('resume', ''); const off = () => st.getTracks().forEach(t => t.stop()); if (!ok()) { off(); ac?.close(); return; }
   const r = new MediaRecorder(st), parts = [], x = recd = { r }; r.ondataavailable = e => parts.push(e.data);
   const cap = setTimeout(() => r.state === 'recording' && r.stop(), 20000), an = ac.createAnalyser(), buf = new Float32Array(an.fftSize); ac.createMediaStreamSource(st).connect(an); ac.resume?.();
